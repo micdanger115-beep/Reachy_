@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Video-Sortierer: durchsucht einen Ordner (Standard: Downloads) nach Videodateien
-und sortiert sie NUR anhand des Dateinamens:
+und sortiert sie NUR anhand des Dateinamens. Dabei werden die Dateien
+auch sauber umbenannt ("Titel (Jahr).mkv" bzw. "Serie - S01E02.mkv"):
 
   Serien/<Serienname>/Staffel <N>/   wenn der Name eine Folge erkennen laesst
                                       (S01E02, 1x02, Staffel 1 Folge 2, ...)
@@ -39,7 +40,7 @@ LOG_NAME = "video_sortierer_log.jsonl"
 # Jedes Muster liefert die Gruppen "staffel" (optional) und "folge" (optional).
 FOLGEN_MUSTER = [
     # S01E02, s1e2, S01.E02, S01 E02, S01E01-E02
-    r"\bS(?P<staffel>\d{1,2})[ ._-]?E(?P<folge>\d{1,3})",
+    r"\bS(?P<staffel>\d{1,2})[ ._-]?E(?P<folge>\d{1,3})(?:[ ._-]?E?(?P<folge_bis>\d{1,3})\b)?",
     # 1x02
     r"\b(?P<staffel>\d{1,2})x(?P<folge>\d{2,3})\b",
     # Staffel 1 Folge 2 / Season 1 Episode 2 / Staffel 1 Episode 2
@@ -77,6 +78,8 @@ class Ergebnis:
     titel: str = ""
     staffel: int | None = None
     folge: int | None = None
+    folge_bis: int | None = None  # Doppelfolgen wie S04E01E02
+    jahr: str | None = None
 
     def zielordner(self) -> Path:
         if self.art == "serie":
@@ -84,6 +87,18 @@ class Ergebnis:
         if self.art == "film":
             return Path(ORDNER_FILME)
         return Path(ORDNER_SONSTIGES)
+
+    def neuer_name(self, original: Path) -> str:
+        """Sauberer Dateiname. Ohne genug Infos bleibt der alte Name."""
+        endung = original.suffix.lower()
+        if self.art == "film" and self.titel:
+            return f"{self.titel} ({self.jahr}){endung}" if self.jahr else f"{self.titel}{endung}"
+        if self.art == "serie" and self.folge is not None:
+            kennung = f"S{self.staffel:02d}E{self.folge:02d}"
+            if self.folge_bis and self.folge_bis > self.folge:
+                kennung += f"-E{self.folge_bis:02d}"
+            return f"{self.titel} - {kennung}{endung}"
+        return original.name
 
 
 # ----------------------------------------------------------- Erkennung ----
@@ -114,20 +129,32 @@ def erkenne(dateiname: str) -> Ergebnis:
         if not titel:
             continue  # z. B. "E01.mp4" ohne Seriennamen
         staffel = int(m.groupdict().get("staffel") or 1)
-        folge = m.groupdict().get("folge")
-        return Ergebnis("serie", titel, staffel, int(folge) if folge else None)
+        g = m.groupdict()
+        return Ergebnis(
+            "serie", titel, staffel,
+            folge=int(g["folge"]) if g.get("folge") else None,
+            folge_bis=int(g["folge_bis"]) if g.get("folge_bis") else None,
+        )
 
     if PRIVAT_MUSTER.search(name):
         return Ergebnis("sonstiges")
 
-    jahr = JAHR.search(name)
-    if jahr and jahr.start() > 0:
-        return Ergebnis("film", saeubern(name[: jahr.start()]) + f" ({jahr.group(1)})")
-    if FILM_HINWEISE.search(name):
-        hinweis = FILM_HINWEISE.search(name)
-        return Ergebnis("film", saeubern(name[: hinweis.start()]))
+    hinweis = FILM_HINWEISE.search(name)
+    # Letzte Jahreszahl nehmen, damit "Blade Runner 2049 2017" -> Jahr 2017 ergibt
+    jahre = [j for j in JAHR.finditer(name) if j.start() > 0]
+    if not jahre and not hinweis:
+        return Ergebnis("sonstiges")
 
-    return Ergebnis("sonstiges")
+    # Titel endet vor der Jahreszahl bzw. vor "German", "1080p" usw.
+    grenzen = []
+    if jahre:
+        grenzen.append(jahre[-1].start())
+    if hinweis:
+        grenzen.append(hinweis.start())
+    titel = saeubern(name[: min(grenzen)])
+    if not titel:
+        return Ergebnis("sonstiges")
+    return Ergebnis("film", titel, jahr=jahre[-1].group(1) if jahre else None)
 
 
 def vereinheitliche_seriennamen(ergebnisse: dict[Path, Ergebnis]) -> None:
@@ -154,15 +181,14 @@ def finde_videos(ordner: Path, rekursiv: bool) -> list[Path]:
     return sorted(videos, key=lambda p: p.name.lower())
 
 
-def freier_name(ziel: Path) -> Path:
-    if not ziel.exists():
-        return ziel
-    n = 1
-    while True:
+def freier_name(ziel: Path, vergeben: set[Path]) -> Path:
+    """Haengt (1), (2), ... an, falls der Name schon existiert oder vergeben ist."""
+    kandidat, n = ziel, 1
+    while kandidat.exists() or kandidat in vergeben:
         kandidat = ziel.with_name(f"{ziel.stem} ({n}){ziel.suffix}")
-        if not kandidat.exists():
-            return kandidat
         n += 1
+    vergeben.add(kandidat)
+    return kandidat
 
 
 def entferne_leere_ordner(start: Path, bis: Path) -> None:
@@ -205,6 +231,8 @@ def main() -> None:
     ap.add_argument("--rekursiv", action="store_true", help="Auch Unterordner durchsuchen")
     ap.add_argument("--sonstiges-liegen-lassen", action="store_true",
                     help="Nicht erkannte Videos nicht nach 'Sonstiges' verschieben")
+    ap.add_argument("--namen-behalten", action="store_true",
+                    help="Dateien nicht umbenennen, nur verschieben")
     ap.add_argument("--rueckgaengig", action="store_true",
                     help="Letzte Sortierung anhand des Logs rueckgaengig machen")
     args = ap.parse_args()
@@ -224,6 +252,14 @@ def main() -> None:
 
     ergebnisse = {v: erkenne(v.name) for v in videos}
     vereinheitliche_seriennamen(ergebnisse)
+    # Zielpfade vorab festlegen, damit doppelte Namen schon im Probelauf auffallen
+    vergeben: set[Path] = set()
+    ziele: dict[Path, Path] = {}
+    for v, erg in sorted(ergebnisse.items(), key=lambda x: x[0].name.lower()):
+        if erg.art == "sonstiges" and args.sonstiges_liegen_lassen:
+            continue
+        name = v.name if args.namen_behalten else erg.neuer_name(v)
+        ziele[v] = freier_name(ordner / erg.zielordner() / name, vergeben)
 
     modus = "AUSFUEHREN" if args.ausfuehren else "PROBELAUF (nichts wird verschoben)"
     print(f"{len(videos)} Video(s) in {ordner}  |  {modus}\n")
@@ -237,8 +273,11 @@ def main() -> None:
         if ziel == Path(ORDNER_SONSTIGES) and args.sonstiges_liegen_lassen:
             hinweis = "  (bleibt liegen)"
         print(f"{ziel}/{hinweis}")
-        for v in gruppen[ziel]:
-            print(f"    {v.name}")
+        for v in sorted(gruppen[ziel], key=lambda v: (ziele[v].name if v in ziele else v.name).lower()):
+            if v not in ziele or ziele[v].name == v.name:
+                print(f"    {v.name}")
+            else:
+                print(f"    {ziele[v].name}    <- {v.name}")
         print()
 
     if not args.ausfuehren:
@@ -247,10 +286,8 @@ def main() -> None:
 
     log = ordner / LOG_NAME
     verschoben = 0
-    for v, erg in ergebnisse.items():
-        if erg.art == "sonstiges" and args.sonstiges_liegen_lassen:
-            continue
-        ziel = freier_name(ordner / erg.zielordner() / v.name)
+    for v, ziel in ziele.items():
+        erg = ergebnisse[v]
         ziel.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(v), str(ziel))
         verschoben += 1
