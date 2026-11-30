@@ -1,27 +1,37 @@
-# Video-Sortierer (lokale KI)
+# Video-Sortierer
 
-Durchsucht deinen Download-Ordner nach Videos, lässt eine lokale KI ein paar Standbilder
-jedes Videos anschauen und verschiebt die Videos in passende Unterordner
-(z. B. `Downloads/Gaming`, `Downloads/Tutorials`).
+Durchsucht deinen Download-Ordner nach Videos und sortiert sie **nur anhand des Dateinamens**:
 
-Alles läuft auf deinem Rechner. Es wird nichts ins Internet hochgeladen.
+```
+Downloads/
+├── Serien/
+│   ├── Breaking Bad/
+│   │   ├── Staffel 1/
+│   │   └── Staffel 2/
+│   └── Haus des Geldes/
+│       └── Staffel 2/
+├── Filme/
+└── Sonstiges/      (Handyvideos, Bildschirmaufnahmen, nicht erkannte Clips)
+```
 
-## Einmalige Einrichtung
+Es braucht nur Python. Keine KI, kein Internet, keine Zusatzpakete.
 
-1. **Python 3.9+** installieren (unter Windows bei der Installation „Add to PATH“ anhaken).
-2. **ffmpeg** installieren:
-   - Windows: `winget install ffmpeg`
-   - macOS: `brew install ffmpeg`
-   - Linux: `sudo apt install ffmpeg`
-3. **Ollama** installieren: https://ollama.com/download
-4. Ein Vision-Modell laden (ca. 6 GB):
+## Was wird wie erkannt?
 
-   ```bash
-   ollama pull qwen2.5vl:7b
-   ```
+| Dateiname | Ergebnis |
+|---|---|
+| `Breaking.Bad.S01E01.German.1080p.mkv` | Serien/Breaking Bad/Staffel 1 |
+| `Friends 1x05.avi` | Serien/Friends/Staffel 1 |
+| `Haus des Geldes - Staffel 2 Folge 4.mp4` | Serien/Haus des Geldes/Staffel 2 |
+| `Stranger Things Season 4 Episode 1.mp4` | Serien/Stranger Things/Staffel 4 |
+| `Die Simpsons Folge 12.mp4` | Serien/Die Simpsons/Staffel 1 (keine Staffel angegeben) |
+| `Inception.2010.German.1080p.BluRay.mkv` | Filme |
+| `Der Pate (1972).mp4` | Filme |
+| `VID_20240512_183022.mp4`, `WhatsApp Video ...` | Sonstiges |
+| `lustige katze.mp4` | Sonstiges (weder Folge noch Film erkennbar) |
 
-   Bei wenig Grafikspeicher oder RAM geht auch ein kleineres Modell, z. B. `qwen2.5vl:3b`
-   (dann beim Start `--modell qwen2.5vl:3b` angeben).
+Gleiche Serien mit unterschiedlicher Schreibweise (`breaking bad`, `Breaking.Bad`, `Breaking_Bad`)
+landen im selben Ordner.
 
 ## Benutzung
 
@@ -48,18 +58,11 @@ python video_sortierer.py --rueckgaengig
 | Option | Bedeutung |
 |---|---|
 | `ORDNER` | anderer Ordner als `~/Downloads`, z. B. `python video_sortierer.py D:\Videos` |
-| `--kategorien "Filme,Serien,Kinder"` | eigene Kategorien statt der Standardliste |
-| `--modell NAME` | anderes Ollama-Modell |
-| `--bilder 5` | mehr Standbilder pro Video (genauer, aber langsamer) |
 | `--rekursiv` | auch Unterordner durchsuchen |
-
-Standardkategorien: Filme, Serien, Musikvideos, Tutorials, Bildschirmaufnahmen, Gaming,
-Sport, Natur und Tiere, Familie und Privat, Nachrichten und Doku, Sonstiges.
+| `--sonstiges-liegen-lassen` | nicht erkannte Videos bleiben, wo sie sind |
 
 ## Hinweise
 
-- Jede Verschiebung wird in `video_sortierer_log.jsonl` im Zielordner protokolliert.
-  Darüber funktioniert `--rueckgaengig`.
+- Dateinamen werden nicht verändert, die Videos werden nur verschoben.
 - Gleichnamige Dateien werden nicht überschrieben, sondern bekommen `(1)`, `(2)` usw.
-- Unfertige Downloads (`.part`, `.crdownload`) werden ignoriert.
-- Die KI kann sich irren. Darum immer erst den Probelauf anschauen.
+- Jede Verschiebung wird in `video_sortierer_log.jsonl` protokolliert. Darüber funktioniert `--rueckgaengig`.
