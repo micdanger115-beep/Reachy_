@@ -6,13 +6,12 @@ und benennt sie dabei sauber um:
 ```
 Downloads/
 ├── Serien/
-│   ├── Breaking Bad/
-│   │   ├── Staffel 1/
-│   │   │   ├── Breaking Bad - S01E01.mkv
-│   │   │   └── Breaking Bad - S01E02.mkv
-│   │   └── Staffel 2/
-│   └── Haus des Geldes/
-│       └── Staffel 2/
+│   ├── Breaking Bad Staffel 1/
+│   │   ├── Breaking.Bad.S01E01.mkv
+│   │   └── Breaking.Bad.S01E02.mkv
+│   ├── Breaking Bad Staffel 2/
+│   └── Ted Staffel 1/
+│       └── Ted.S01E03.mkv
 ├── Filme/
 │   ├── Inception (2010).mkv
 │   └── Der Pate (1972).mp4
@@ -25,12 +24,12 @@ Es braucht nur Python. Keine KI, kein Internet, keine Zusatzpakete.
 
 | Alter Name | Neuer Ort und Name |
 |---|---|
-| `Breaking.Bad.S01E01.German.1080p.mkv` | `Serien/Breaking Bad/Staffel 1/Breaking Bad - S01E01.mkv` |
-| `Friends 1x05.avi` | `Serien/Friends/Staffel 1/Friends - S01E05.avi` |
-| `Haus des Geldes - Staffel 2 Folge 4.mp4` | `Serien/Haus des Geldes/Staffel 2/Haus des Geldes - S02E04.mp4` |
-| `Stranger Things Season 4 Episode 1.mp4` | `Serien/Stranger Things/Staffel 4/Stranger Things - S04E01.mp4` |
-| `Die Simpsons Folge 12.mp4` | `Serien/Die Simpsons/Staffel 1/Die Simpsons - S01E12.mp4` |
-| `Ozark.S04E01E02.mkv` | `Serien/Ozark/Staffel 4/Ozark - S04E01-E02.mkv` |
+| `Breaking.Bad.S01E01.German.1080p.mkv` | `Serien/Breaking Bad Staffel 1/Breaking.Bad.S01E01.mkv` |
+| `Friends 1x05.avi` | `Serien/Friends Staffel 1/Friends.S01E05.avi` |
+| `Haus des Geldes - Staffel 2 Folge 4.mp4` | `Serien/Haus des Geldes Staffel 2/Haus.des.Geldes.S02E04.mp4` |
+| `Stranger Things Season 4 Episode 1.mp4` | `Serien/Stranger Things Staffel 4/Stranger.Things.S04E01.mp4` |
+| `Die Simpsons Folge 12.mp4` | `Serien/Die Simpsons Staffel 1/Die.Simpsons.S01E12.mp4` |
+| `Ozark.S04E01E02.mkv` | `Serien/Ozark Staffel 4/Ozark.S04E01-E02.mkv` |
 | `Inception.2010.German.DL.1080p.BluRay.x264.mkv` | `Filme/Inception (2010).mkv` |
 | `Blade.Runner.2049.2017.German.1080p.mkv` | `Filme/Blade Runner 2049 (2017).mkv` |
 | `Avatar 2 The Way of Water 1080p.mkv` | `Filme/Avatar 2 The Way of Water.mkv` (kein Jahr im Namen) |

@@ -2,9 +2,9 @@
 """
 Video-Sortierer: durchsucht einen Ordner (Standard: Downloads) nach Videodateien
 und sortiert sie NUR anhand des Dateinamens. Dabei werden die Dateien
-auch sauber umbenannt ("Titel (Jahr).mkv" bzw. "Serie - S01E02.mkv"):
+auch sauber umbenannt ("Titel (Jahr).mkv" bzw. "Serie.S01E02.mkv"):
 
-  Serien/<Serienname>/Staffel <N>/   wenn der Name eine Folge erkennen laesst
+  Serien/<Serienname> Staffel <N>/   wenn der Name eine Folge erkennen laesst
                                       (S01E02, 1x02, Staffel 1 Folge 2, ...)
   Filme/                              wenn es nach einem Film aussieht
                                       (Jahreszahl oder typische Release-Angaben)
@@ -83,7 +83,7 @@ class Ergebnis:
 
     def zielordner(self) -> Path:
         if self.art == "serie":
-            return Path(ORDNER_SERIEN) / self.titel / f"Staffel {self.staffel}"
+            return Path(ORDNER_SERIEN) / f"{self.titel} Staffel {self.staffel}"
         if self.art == "film":
             return Path(ORDNER_FILME)
         return Path(ORDNER_SONSTIGES)
@@ -97,7 +97,7 @@ class Ergebnis:
             kennung = f"S{self.staffel:02d}E{self.folge:02d}"
             if self.folge_bis and self.folge_bis > self.folge:
                 kennung += f"-E{self.folge_bis:02d}"
-            return f"{self.titel} - {kennung}{endung}"
+            return f"{self.titel.replace(' ', '.')}.{kennung}{endung}"
         return original.name
 
 
