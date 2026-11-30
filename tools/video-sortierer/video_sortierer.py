@@ -19,9 +19,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import shutil
 import sys
+from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
@@ -168,17 +170,30 @@ def vereinheitliche_seriennamen(ergebnisse: dict[Path, Ergebnis]) -> None:
 
 # ------------------------------------------------------------- Dateien ----
 
-def finde_videos(ordner: Path, rekursiv: bool) -> list[Path]:
-    muster = ordner.rglob("*") if rekursiv else ordner.iterdir()
-    sortiert = {ordner / ORDNER_SERIEN, ordner / ORDNER_FILME, ordner / ORDNER_SONSTIGES}
+def finde_videos(ordner: Path, rekursiv: bool) -> tuple[list[Path], dict]:
+    """Sucht Videos, standardmaessig in allen Unterordnern.
+    Gibt zusaetzlich eine kleine Statistik fuer die Fehlersuche zurueck."""
+    sortiert = {ORDNER_SERIEN, ORDNER_FILME, ORDNER_SONSTIGES}
+    statistik = {"ordner": 0, "dateien": 0, "endungen": Counter(), "fehler": []}
     videos = []
-    for p in muster:
-        if not p.is_file() or p.suffix.lower() not in VIDEO_ENDUNGEN:
-            continue
-        if any(z in p.parents for z in sortiert):
-            continue  # schon einsortiert
-        videos.append(p)
-    return sorted(videos, key=lambda p: p.name.lower())
+
+    def fehler(e: OSError) -> None:  # z. B. keine Leserechte: Ordner ueberspringen
+        statistik["fehler"].append(str(e))
+
+    for wurzel, unterordner, dateien in os.walk(ordner, onerror=fehler):
+        statistik["ordner"] += 1
+        if Path(wurzel) == ordner:
+            # bereits einsortierte Ordner nicht noch einmal durchsuchen
+            unterordner[:] = [u for u in unterordner if u not in sortiert]
+        if not rekursiv:
+            unterordner[:] = []
+        for d in dateien:
+            p = Path(wurzel) / d
+            statistik["dateien"] += 1
+            statistik["endungen"][p.suffix.lower() or "(ohne)"] += 1
+            if p.suffix.lower() in VIDEO_ENDUNGEN:
+                videos.append(p)
+    return sorted(videos, key=lambda p: p.name.lower()), statistik
 
 
 def freier_name(ziel: Path, vergeben: set[Path]) -> Path:
@@ -228,7 +243,8 @@ def main() -> None:
                     help="Zu durchsuchender Ordner (Standard: ~/Downloads)")
     ap.add_argument("--ausfuehren", action="store_true",
                     help="Dateien wirklich verschieben (sonst nur Probelauf)")
-    ap.add_argument("--rekursiv", action="store_true", help="Auch Unterordner durchsuchen")
+    ap.add_argument("--nicht-rekursiv", action="store_true",
+                    help="Nur den Ordner selbst durchsuchen, keine Unterordner")
     ap.add_argument("--sonstiges-liegen-lassen", action="store_true",
                     help="Nicht erkannte Videos nicht nach 'Sonstiges' verschieben")
     ap.add_argument("--namen-behalten", action="store_true",
@@ -245,10 +261,21 @@ def main() -> None:
         rueckgaengig(ordner)
         return
 
-    videos = finde_videos(ordner, args.rekursiv)
+    videos, statistik = finde_videos(ordner, rekursiv=not args.nicht_rekursiv)
+    print(f"Durchsucht: {ordner}")
+    print(f"  {statistik['ordner']} Ordner, {statistik['dateien']} Dateien, "
+          f"davon {len(videos)} Video(s)")
+    for f in statistik["fehler"][:5]:
+        print(f"  Kein Zugriff: {f}")
     if not videos:
-        print(f"Keine Videos in {ordner} gefunden.")
+        print("\nKeine Videos gefunden.")
+        if statistik["endungen"]:
+            haeufig = ", ".join(f"{e} ({n})" for e, n in statistik["endungen"].most_common(10))
+            print(f"Haeufigste Dateiendungen dort: {haeufig}")
+        print("Falls deine Videos woanders liegen, gib den Ordner an, z. B.:\n"
+              '  python video_sortierer.py "D:\\Filme"')
         return
+    print()
 
     ergebnisse = {v: erkenne(v.name) for v in videos}
     vereinheitliche_seriennamen(ergebnisse)
@@ -262,7 +289,7 @@ def main() -> None:
         ziele[v] = freier_name(ordner / erg.zielordner() / name, vergeben)
 
     modus = "AUSFUEHREN" if args.ausfuehren else "PROBELAUF (nichts wird verschoben)"
-    print(f"{len(videos)} Video(s) in {ordner}  |  {modus}\n")
+    print(f"Modus: {modus}\n")
 
     # Uebersicht gruppiert nach Zielordner ausgeben
     gruppen: dict[Path, list[Path]] = {}

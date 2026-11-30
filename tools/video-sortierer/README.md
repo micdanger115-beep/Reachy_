@@ -64,11 +64,16 @@ python video_sortierer.py --rueckgaengig
 | Option | Bedeutung |
 |---|---|
 | `ORDNER` | anderer Ordner als `~/Downloads`, z. B. `python video_sortierer.py D:\Videos` |
-| `--rekursiv` | auch Unterordner durchsuchen |
+| `--nicht-rekursiv` | nur den Ordner selbst durchsuchen (Standard: alle Unterordner) |
 | `--sonstiges-liegen-lassen` | nicht erkannte Videos bleiben, wo sie sind |
 | `--namen-behalten` | nur verschieben, nicht umbenennen |
 
 ## Hinweise
+
+- Es werden alle Unterordner durchsucht. Die Ordner `Serien`, `Filme` und `Sonstiges`
+  werden dabei übersprungen, weil dort schon Sortiertes liegt.
+- Werden keine Videos gefunden, zeigt das Skript, welcher Ordner durchsucht wurde und welche
+  Dateitypen dort liegen. Liegen deine Videos woanders, gib den Ordner direkt an.
 
 - Steht bei einer Serie nur die Staffel im Namen, aber keine Folge, bleibt der alte Name.
 - Ergeben zwei Dateien denselben neuen Namen (z. B. zwei Versionen eines Films),
